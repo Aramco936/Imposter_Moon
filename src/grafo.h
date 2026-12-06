@@ -34,5 +34,6 @@ void conexion(Grafo *g, int origen, int destino);
 int  grafo_cargar(Grafo *g, const char *ruta, int total);
 void grafo_conectar_lista(Grafo *g, const int (*c)[2], int n);
 void grafo_liberar(Grafo *g);
+void grafo_dibujar_aristas(const Grafo *g);
 
 #endif

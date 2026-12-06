@@ -36,17 +36,6 @@ static void dibujar_grupo(const int (*t)[3], int n, Color c)
 }
 
 //dibuja RECORRIENDO LA LISTA DE ADYACENCIA de cada vertice
-static void dibujar_aristas(void)
-{
-    rlBegin(RL_LINES);
-    rlColor4ub(0, 0, 0, 255);
-    for (int i = 0; i < g.n; i++)
-        for (Vecino *v = g.v[i].adyacente; v != NULL; v = v->sig) {
-            rlVertex3f(g.v[i].x, g.v[i].y, g.v[i].z);
-            rlVertex3f(g.v[v->destino].x, g.v[v->destino].y, g.v[v->destino].z);
-        }
-    rlEnd();
-}
 
 void nave_dibujar(int mostrar_malla)
 {
@@ -56,6 +45,7 @@ void nave_dibujar(int mostrar_malla)
     dibujar_grupo(nave_tri_cabina, nave_tri_cabina_n, (Color){ 175, 175, 180, 255 });
     dibujar_grupo(nave_tri_oscuro, nave_tri_oscuro_n, (Color){ 60, 60, 66, 255 });
 
-    if (mostrar_malla) dibujar_aristas();
+    if (mostrar_malla) grafo_dibujar_aristas(&g);
+
     rlEnableBackfaceCulling();
 }

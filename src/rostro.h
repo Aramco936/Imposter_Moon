@@ -1,0 +1,26 @@
+#ifndef ROSTRO_H
+#define ROSTRO_H
+
+#define ROSTRO_TOTAL 140
+
+/* Estos arreglos viven en rostro_datos.c */
+extern const int rostro_conexiones[][2]; 
+extern const int rostro_conexiones_n;
+
+extern const int rostro_tri_piel[][3];   
+extern const int rostro_tri_piel_n;
+
+extern const int rostro_tri_ojos[][3];   
+extern const int rostro_tri_ojos_n;
+
+extern const int rostro_tri_cejas[][3];  
+extern const int rostro_tri_cejas_n;
+
+extern const int rostro_tri_boca[][3];   
+extern const int rostro_tri_boca_n;
+
+/* Llamar DESPUES de InitWindow (la textura necesita la ventana) */
+int  rostro_cargar(const char *ruta_vertices, const char *ruta_textura);
+void rostro_dibujar(int mostrar_malla);
+
+#endif

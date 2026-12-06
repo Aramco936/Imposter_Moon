@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "rlgl.h"
 #include "grafo.h"
 
 // Reserva memoria para n vertices (calloc los deja en cero)
@@ -71,4 +72,17 @@ void grafo_liberar(Grafo *g)
     free(g->v);
     g->v = NULL;
     g->n = 0;
+}
+
+/* Dibuja la malla recorriendo la lista de adyacencia de cada vertice */
+void grafo_dibujar_aristas(const Grafo *g)
+{
+    rlBegin(RL_LINES);
+    rlColor4ub(0, 0, 0, 255);
+    for (int i = 0; i < g->n; i++)
+        for (Vecino *v = g->v[i].adyacente; v != NULL; v = v->sig) {
+            rlVertex3f(g->v[i].x, g->v[i].y, g->v[i].z);
+            rlVertex3f(g->v[v->destino].x, g->v[v->destino].y, g->v[v->destino].z);
+        }
+    rlEnd();
 }
