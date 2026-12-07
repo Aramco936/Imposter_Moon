@@ -40,6 +40,12 @@ int main(void)
         if (IsKeyDown(KEY_DOWN))  rot_x += 90.0f * dt;
         if (IsKeyPressed(KEY_M))  malla = !malla;
         if (IsKeyPressed(KEY_TAB)) { modo = !modo; rot_x = 0.0f; rot_y = 0.0f; }
+        if (IsKeyPressed(KEY_ONE))   rostro_set_expresion(EXP_NEUTRO);
+        if (IsKeyPressed(KEY_TWO))   rostro_set_expresion(EXP_FELIZ);
+        if (IsKeyPressed(KEY_THREE)) rostro_set_expresion(EXP_ENOJADO);
+        if (IsKeyPressed(KEY_FOUR))  rostro_set_expresion(EXP_TRISTE);
+        rostro_actualizar(dt);
+        
 
         BeginDrawing();
             ClearBackground((Color){ 5, 5, 15, 255 });
@@ -57,6 +63,10 @@ int main(void)
                 rlPopMatrix();
             EndMode3D();
             DrawText("TAB nave/rostro | Flechas: rotar | M: malla | ESC: salir", 10, 10, 20, RAYWHITE);
+            if (modo == 1) {
+                const char *nombres[] = { "Neutro", "Feliz", "Enojado", "Triste" };
+                DrawText(TextFormat("Expresion: %s  (teclas 1-4)", nombres[rostro_expresion()]), 10, 40, 20, YELLOW);
+            }
         EndDrawing();
     }
     CloseWindow();
