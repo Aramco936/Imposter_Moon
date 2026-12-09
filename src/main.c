@@ -2,6 +2,7 @@
 #include "rlgl.h"
 #include "nave.h"
 #include "rostro.h"
+#include "heroe.h"
 #include "iluminacion.h"
 
 int main(void)
@@ -10,7 +11,8 @@ int main(void)
     SetTargetFPS(60);
 
     if (!nave_cargar("assets/vertices_nave.txt")) return 1;
-    if (!rostro_cargar("assets/verticesz.txt", "assets/texturavillano.png")) return 1;
+    if (!rostro_cargar("assets/verticesz.txt", "assets/texturaluna.png")) return 1;
+    if (!heroe_cargar("assets/heroe.txt", "assets/texturaheroe.png")) return 1;
     if (!iluminacion_cargar()) return 1;
 
     // Camara 1 nave
@@ -41,7 +43,7 @@ int main(void)
         if (IsKeyDown(KEY_UP))    rot_x -= 90.0f * dt;
         if (IsKeyDown(KEY_DOWN))  rot_x += 90.0f * dt;
         if (IsKeyPressed(KEY_M))  malla = !malla;
-        if (IsKeyPressed(KEY_TAB)) { modo = !modo; rot_x = 0.0f; rot_y = 0.0f; }
+        if (IsKeyPressed(KEY_TAB)) { modo = (modo + 1) % 3; rot_x = 0.0f; rot_y = 0.0f; }
         if (IsKeyPressed(KEY_ONE))   rostro_set_expresion(EXP_NEUTRO);
         if (IsKeyPressed(KEY_TWO))   rostro_set_expresion(EXP_FELIZ);
         if (IsKeyPressed(KEY_THREE)) rostro_set_expresion(EXP_ENOJADO);
@@ -64,16 +66,19 @@ int main(void)
                     if (modo == 0) {
                         rlScalef(2.0f, 2.0f, 2.0f);
                         nave_dibujar(malla);
-                    } else {
+                    } else if (modo == 1){
                         rlScalef(5.0f, 5.0f, 5.0f);
                         rostro_dibujar(malla);
+                    }else {
+                        rlScalef(4.0f, 4.0f, 4.0f);
+                        heroe_dibujar(malla);
                     }
                 rlPopMatrix();
                 iluminacion_terminar();              //aqui se deja de usar
                 DrawSphere(foco, 0.2f, YELLOW);     // solo para ver donde esta el foco
             EndMode3D();
 
-            DrawText("TAB nave/rostro|Flechas: rotar | M: malla | ESC: salir", 10, 10, 20, RAYWHITE);
+            DrawText("TAB nave/rostro/Heroe|Flechas: rotar | M: malla | ESC: salir", 10, 10, 20, RAYWHITE);
             if (modo == 1) {
                 const char *nombres[] = { "Neutro", "Feliz", "Enojado", "Triste" };
                 DrawText(TextFormat("Expresion: %s  (teclas 1-4)", nombres[rostro_expresion()]), 10, 40, 20, YELLOW);
