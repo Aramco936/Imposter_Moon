@@ -5,14 +5,18 @@
 #include "nave.h"
 #include "jugador.h"
 
+
 #define VELOCIDAD      6.0f     //unidades por segundo
 #define ROLL_MAX      25.0f     // grados de inclinacion al moverse de lado 
 #define ROLL_SUAVIDAD  8.0f     // velocidad de la ala
+#define CADENCIA       0.20f    /* segundos entre disparos */
+#define VEL_DISPARO   14.0f     /* unidades por segundo */
 
 void jugador_iniciar(Jugador *j)
 {
     j->pos  = (Vector3){ 0.0f, 0.0f, 0.0f };
     j->roll = 0.0f;
+    j->enfriamiento = 0.0f;
 }
 
 void jugador_actualizar(Jugador *j, float dt)
@@ -35,6 +39,16 @@ void jugador_actualizar(Jugador *j, float dt)
     /*el ala se inclina hacia el lado en que te mueves y vuelve a 0 al soltar */
     float objetivo = ix * ROLL_MAX;
     j->roll = Lerp(j->roll, objetivo, 1.0f - expf(-ROLL_SUAVIDAD * dt));
+}
+
+void jugador_disparar(Jugador *j, ListaProy *disparos, float dt)
+{
+    j->enfriamiento -= dt;
+    if (IsKeyDown(KEY_SPACE) && j->enfriamiento <= 0.0f) {
+        Vector3 punta = { j->pos.x, j->pos.y + 0.7f, j->pos.z };   /* la punta de la nave */
+        proy_disparar(disparos, punta, (Vector3){ 0.0f, VEL_DISPARO, 0.0f });
+        j->enfriamiento = CADENCIA;
+    }
 }
 
 void jugador_dibujar(const Jugador *j, int malla)
