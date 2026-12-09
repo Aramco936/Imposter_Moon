@@ -6,6 +6,7 @@
 #include <string.h>
 #include "grafo.h"
 #include "rostro.h"
+#include "iluminacion.h"
 
 //pa los cambios de expresion
 #define DURACION_MORPH 0.2f              //segundos que dura el cambio
@@ -19,7 +20,7 @@ static int   exp_actual = EXP_NEUTRO;
 static Grafo g; //grafo del rostro
 static Texture2D tex;
 static int tiene_tex = 0;
-static const Vector3 LUZ = { 0.25f, 0.50f, 0.83f };  // luz temporal
+static int dos_caras = 0;
 
 static Vector3 P(int i) { return (Vector3){ g.v[i].x, g.v[i].y, g.v[i].z }; }
 
@@ -59,7 +60,7 @@ void rostro_set_expresion(int e)
         origen[i][1] = g.v[i].y;
         origen[i][2] = g.v[i].z;
     }
-    memcpy(destino, base, sizeof(base));              // neutro...
+    memcpy(destino, base, sizeof(base));              // neutro
     rostro_objetivo_expresion(e, destino);            // mas los cambios de e 
     exp_actual = e;
     t_morph = 0.0f;                                   //empieza la transicion
@@ -87,15 +88,15 @@ static void dibujar_grupo(const int (*t)[3], int n, Color c, int con_textura)
 {
     if (con_textura) rlSetTexture(tex.id);
     rlBegin(RL_TRIANGLES);
+    rlColor4ub(c.r, c.g, c.b, c.a);
     for (int i = 0; i < n; i++) {
         int idx[3] = { t[i][0], t[i][1], t[i][2] };
         Vector3 a = P(idx[0]), b = P(idx[1]), d = P(idx[2]);
 
         Vector3 nrm = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(d, a)));
-        if (nrm.z < 0.0f) nrm = Vector3Negate(nrm);          // que la normal mire hacia afuera 
-        float k = 0.35f + 0.65f * fmaxf(0.0f, Vector3DotProduct(nrm, LUZ));
+        if (nrm.z < 0.0f) nrm = Vector3Negate(nrm);          /* que la normal mire hacia afuera */
 
-        rlColor4ub((unsigned char)(c.r * k), (unsigned char)(c.g * k), (unsigned char)(c.b * k), c.a);
+        rlNormal3f(nrm.x, nrm.y, nrm.z);
         for (int j = 0; j < 3; j++) {
             rlTexCoord2f(g.v[idx[j]].h, g.v[idx[j]].v);
             rlVertex3f(g.v[idx[j]].x, g.v[idx[j]].y, g.v[idx[j]].z);
@@ -107,18 +108,30 @@ static void dibujar_grupo(const int (*t)[3], int n, Color c, int con_textura)
 
 void rostro_dibujar(int mostrar_malla)
 {
+    iluminacion_dos_caras(dos_caras);    /* antes decia iluminacion_dos_caras(0); */
     rlDisableBackfaceCulling();
 
     // textura lo deja en color crema si no existe
+    iluminacion_material(1.00f, 1.00f, 0.06f, 4.0f); // roca lunar mate 
     dibujar_grupo(rostro_tri_piel, rostro_tri_piel_n, tiene_tex ? WHITE : (Color){ 217, 173, 148, 255 }, tiene_tex);
 
     //cejas y boca semitransparentes
+    iluminacion_material(1.00f, 0.95f, 0.04f, 4.0f); // rasgos opacos 
     dibujar_grupo(rostro_tri_cejas, rostro_tri_cejas_n, (Color){ 178, 153, 128, 153 }, 0);
     dibujar_grupo(rostro_tri_boca,  rostro_tri_boca_n,  (Color){ 178, 153, 128, 153 }, 0);
 
-    //color ojos celestes 
+    //color ojos celestes y emisivos
+    iluminacion_material(0.25f, 0.45f, 0.95f, 96.0f);
+    iluminacion_emisivo(0.90f);
     dibujar_grupo(rostro_tri_ojos, rostro_tri_ojos_n, (Color){ 0, 204, 255, 255 }, 0);
+    iluminacion_emisivo(0.0f);
 
-    if (mostrar_malla) grafo_dibujar_aristas(&g);
+    if (mostrar_malla) {
+        iluminacion_material(1.0f, 1.0f, 0.0f, 1.0f);  // sin especular en las lineas
+        grafo_dibujar_aristas(&g);
+    }
     rlEnableBackfaceCulling();
 }
+
+void rostro_alternar_caras(void) { dos_caras = !dos_caras; }
+int  rostro_dos_caras(void)      { return dos_caras; }

@@ -2,6 +2,7 @@
 #include "rlgl.h"
 #include "nave.h"
 #include "rostro.h"
+#include "iluminacion.h"
 
 int main(void)
 {
@@ -10,6 +11,7 @@ int main(void)
 
     if (!nave_cargar("assets/vertices_nave.txt")) return 1;
     if (!rostro_cargar("assets/verticesz.txt", "assets/texturavillano.png")) return 1;
+    if (!iluminacion_cargar()) return 1;
 
     // Camara 1 nave
     Camera3D cam_nave = { 0 };
@@ -45,11 +47,17 @@ int main(void)
         if (IsKeyPressed(KEY_THREE)) rostro_set_expresion(EXP_ENOJADO);
         if (IsKeyPressed(KEY_FOUR))  rostro_set_expresion(EXP_TRISTE);
         rostro_actualizar(dt);
-        
+
+        Camera3D cam = (modo == 0) ? cam_nave : cam_rostro;
+        iluminacion_camara(cam.position);
+
+        Vector3 foco = (modo == 0) ? (Vector3){ -3.0f, -4.0f, 6.0f } : (Vector3){ -2.5f,  3.5f, 6.0f };  /*foco sobre la nave y foco sobre el rostro */
+        iluminacion_spot(foco, (Vector3){ 0.0f, 0.0f, 0.0f });
 
         BeginDrawing();
             ClearBackground((Color){ 5, 5, 15, 255 });
-            BeginMode3D(modo == 0 ? cam_nave : cam_rostro);
+            BeginMode3D(cam);
+                iluminacion_empezar();               // a partir de aqui se usa el shader
                 rlPushMatrix();
                     rlRotatef(rot_x, 1, 0, 0);
                     rlRotatef(rot_y, 0, 1, 0);
@@ -61,14 +69,18 @@ int main(void)
                         rostro_dibujar(malla);
                     }
                 rlPopMatrix();
+                iluminacion_terminar();              //aqui se deja de usar
+                DrawSphere(foco, 0.2f, YELLOW);     // solo para ver donde esta el foco
             EndMode3D();
-            DrawText("TAB nave/rostro | Flechas: rotar | M: malla | ESC: salir", 10, 10, 20, RAYWHITE);
+
+            DrawText("TAB nave/rostro|Flechas: rotar | M: malla | ESC: salir", 10, 10, 20, RAYWHITE);
             if (modo == 1) {
                 const char *nombres[] = { "Neutro", "Feliz", "Enojado", "Triste" };
                 DrawText(TextFormat("Expresion: %s  (teclas 1-4)", nombres[rostro_expresion()]), 10, 40, 20, YELLOW);
             }
         EndDrawing();
     }
+    iluminacion_liberar();
     CloseWindow();
     return 0;
 }

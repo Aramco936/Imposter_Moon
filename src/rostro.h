@@ -31,5 +31,7 @@ void rostro_objetivo_expresion(int estado, float p[][3]);  /* vive en rostro_exp
 void rostro_set_expresion(int e);    /* inicia la transicion hacia la expresion e */
 void rostro_actualizar(float dt);    /* avanza la transicion (llamar cada cuadro) */
 int  rostro_expresion(void);         /* devuelve la expresion actual */
+void rostro_alternar_caras(void);   /* alterna la iluminacion de dos caras */
+int  rostro_dos_caras(void);
 
 #endif
