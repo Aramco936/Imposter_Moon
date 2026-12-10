@@ -2,9 +2,11 @@
 #include "raylib.h"
 #include "nave.h"
 #include "rostro.h"
+#include "heroe.h"
 #include "iluminacion.h"
 #include "estados.h"
 #include "juego.h"
+#include "cinematica.h"
 
 #define N_OPCIONES 3
 
@@ -15,6 +17,7 @@ static void texto_centrado(const char *t, int y, int tam, Color c)
 
 static void ir_al_menu(void)
 {
+    cinematica_liberar();
     estado_vaciar();
     estado_push(ST_MENU);
 }
@@ -27,11 +30,11 @@ int main(void)
 
     if (!nave_cargar("assets/vertices_nave.txt")) return 1;
     if (!rostro_cargar("assets/verticesz.txt", "assets/texturavillano.png")) return 1;
+    if (!heroe_cargar("assets/heroe.txt", "assets/texturaheroe.png")) return 1;
     if (!iluminacion_cargar()) return 1;
 
     const char *opciones[N_OPCIONES] = { "Iniciar cinematica e historia", "Jugar partida directa", "Salir" };
     int  opcion = 0;
-    float t_cine = 0.0f;
     bool salir = false;
 
     juego_reiniciar();
@@ -43,7 +46,10 @@ int main(void)
         if (dt > 0.1f) dt = 0.1f;
         Estado e = estado_tope();
 
-        if (IsKeyPressed(KEY_M)) juego_alternar_malla();
+        if (IsKeyPressed(KEY_M)) {
+            juego_alternar_malla();
+            cinematica_alternar_malla();
+        }
 
         //entrada y logica segun el estado
         switch (e) {
@@ -51,19 +57,26 @@ int main(void)
             if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) opcion = (opcion + 1) % N_OPCIONES;
             if (IsKeyPressed(KEY_UP)   || IsKeyPressed(KEY_W)) opcion = (opcion + N_OPCIONES - 1) % N_OPCIONES;
             if (IsKeyPressed(KEY_ENTER)) {
-                if (opcion == 0)      { t_cine = 0.0f; estado_push(ST_CINEMATICA); }
-                else if (opcion == 1) { juego_reiniciar(); estado_push(ST_JUEGO); }
+                if (opcion == 0)      { cinematica_iniciar(); estado_push(ST_CINEMATICA); }
+                else if (opcion == 1) { juego_reiniciar();    estado_push(ST_JUEGO); }
                 else                  salir = true;
             }
             break;
 
-        case ST_CINEMATICA:                // por ahora un marcador: la cinematica real viene despues 
-            t_cine += dt;
-            if (t_cine > 3.0f || IsKeyPressed(KEY_ENTER)) {
-                estado_pop();              //sale de la cinematica
-                juego_reiniciar();
-                estado_push(ST_JUEGO);     //y entra al juego 
-            } else if (IsKeyPressed(KEY_ESCAPE)) ir_al_menu();
+        case ST_CINEMATICA:
+            if (IsKeyPressed(KEY_P)) {
+                estado_push(ST_PAUSA);
+            } else {
+                cinematica_actualizar(dt);
+                if (cinematica_terminada() || IsKeyPressed(KEY_ENTER)) {
+                    cinematica_liberar();
+                    estado_pop();              //sale de la cinematica
+                    juego_reiniciar();
+                    estado_push(ST_JUEGO);     //y entra al juego
+                } else if (IsKeyPressed(KEY_ESCAPE)) {
+                    ir_al_menu();
+                }
+            }
             break;
 
         case ST_JUEGO:
@@ -78,9 +91,16 @@ int main(void)
             break;
 
         case ST_PAUSA:
-            if (IsKeyPressed(KEY_P)) estado_pop();                        /* continuar */
-            else if (IsKeyPressed(KEY_R)) { estado_pop(); juego_reiniciar(); }
-            else if (IsKeyPressed(KEY_ESCAPE)) ir_al_menu();
+            if (IsKeyPressed(KEY_P)) {
+                estado_pop();                        /* continuar */
+            } else if (IsKeyPressed(KEY_R)) {
+                Estado anterior = estado_bajo_tope();
+                estado_pop();
+                if (anterior == ST_CINEMATICA) cinematica_iniciar();
+                else                           juego_reiniciar();
+            } else if (IsKeyPressed(KEY_ESCAPE)) {
+                ir_al_menu();
+            }
             break;
 
         case ST_VICTORIA:
@@ -90,17 +110,18 @@ int main(void)
             break;
         }
 
-        if (e != ST_PAUSA) rostro_actualizar(dt);     /* la cara no se anima en pausa */
+        if (estado_tope() != ST_PAUSA) rostro_actualizar(dt);     //la cara no se anima en pausa 
 
-        //dibujo 
-        e = estado_tope();                             /* pudo cambiar arriba */
+        //dibujo
+        e = estado_tope();                             // pudo cambiar arriba 
         Estado base = (e == ST_PAUSA || e == ST_VICTORIA || e == ST_DERROTA) ? estado_bajo_tope() : e;
 
         BeginDrawing();
             ClearBackground((Color){ 5, 5, 15, 255 });
 
-            if (base == ST_JUEGO) juego_dibujar(true);
-            else                  juego_dibujar(false);   /* menu y cinematica usan el mundo de fondo */
+            if (base == ST_CINEMATICA) cinematica_dibujar();
+            else if (base == ST_JUEGO) juego_dibujar(true);
+            else                       juego_dibujar(false);   // menu usa el mundo de fondo
 
             int w = GetScreenWidth(), h = GetScreenHeight();
             if (e == ST_MENU) {
@@ -112,10 +133,6 @@ int main(void)
                     texto_centrado(t, 400 + i * 50, 30, c);
                 }
                 texto_centrado("W/S o flechas: elegir | ENTER: aceptar", 800, 20, GRAY);
-            } else if (e == ST_CINEMATICA) {
-                DrawRectangle(0, 0, w, h, Fade(BLACK, 0.7f));
-                texto_centrado("CINEMATICA (pendiente)", 400, 40, RAYWHITE);
-                texto_centrado("ENTER: saltar | ESC: menu", 460, 22, GRAY);
             } else if (e == ST_PAUSA) {
                 DrawRectangle(0, 0, w, h, Fade(BLACK, 0.55f));
                 texto_centrado("PAUSA", 380, 60, RAYWHITE);
@@ -132,6 +149,9 @@ int main(void)
             }
         EndDrawing();
     }
+
+    cinematica_liberar();
+    heroe_liberar();
     iluminacion_liberar();
     CloseWindow();
     return 0;
