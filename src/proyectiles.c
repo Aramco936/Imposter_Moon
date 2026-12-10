@@ -1,16 +1,21 @@
 #include <stdlib.h>
 #include "raylib.h"
+#include "raymath.h"
 #include "proyectiles.h"
 
-#define PROY_Y_MAX   16.0f      // mas alla de esto y el proyectil se elimina 
-#define PROY_LARGO    0.6f      // largo del rayo que se dibuja 
+/* Si un proyectil sale de esta caja, se elimina */
+#define PROY_Y_MAX   16.0f      // mas alla de esto el proyectil desaparece
+#define PROY_Y_MIN   -4.0f
+#define PROY_X_MAX    9.0f
+#define PROY_LARGO    0.6f      //largo del rayo que se dibuja
 
-void proy_disparar(ListaProy *l, Vector3 pos, Vector3 vel)
+void proy_disparar(ListaProy *l, Vector3 pos, Vector3 vel, float r)
 {
     Proyectil *p = (Proyectil *)malloc(sizeof(Proyectil));
     if (!p) return;
     p->pos = pos;
     p->vel = vel;
+    p->r   = r;
     p->sig = l->cabeza;          // el nuevo apunta al que era el primero
     l->cabeza = p;               //y pasa a ser el primero 
     l->n++;
@@ -18,14 +23,14 @@ void proy_disparar(ListaProy *l, Vector3 pos, Vector3 vel)
 
 void proy_actualizar(ListaProy *l, float dt)
 {
-    Proyectil **pp = &l->cabeza;             // pp apunta al "enlace" que apunta a p 
+    Proyectil **pp = &l->cabeza;             //pp apunta al "enlace" que apunta a p
     while (*pp) {
         Proyectil *p = *pp;
         p->pos.x += p->vel.x * dt;
         p->pos.y += p->vel.y * dt;
         p->pos.z += p->vel.z * dt;
-        if (p->pos.y > PROY_Y_MAX) {         // salio del escenario: se quita de la lista
-            *pp = p->sig;
+        if (p->pos.y > PROY_Y_MAX || p->pos.y < PROY_Y_MIN || p->pos.x > PROY_X_MAX || p->pos.x < -PROY_X_MAX) {
+            *pp = p->sig;                    //salio del escenario: se quita de la lista
             free(p);
             l->n--;
         } else {
@@ -34,7 +39,8 @@ void proy_actualizar(ListaProy *l, float dt)
     }
 }
 
-// Quita los proyectiles que tocan el circulo (en el plano XY) y devuelve cuantos fueron
+/* Quita los proyectiles que tocan el circulo (en el plano XY) y devuelve cuantos fueron,
+   El contacto cuenta el tamano de ambos: el radio del circulo mas el radio del proyectil. */
 int proy_colision_circulo(ListaProy *l, float cx, float cy, float radio)
 {
     int golpes = 0;
@@ -42,7 +48,8 @@ int proy_colision_circulo(ListaProy *l, float cx, float cy, float radio)
     while (*pp) {
         Proyectil *p = *pp;
         float dx = p->pos.x - cx, dy = p->pos.y - cy;
-        if (dx * dx + dy * dy < radio * radio) {
+        float suma = radio + p->r;
+        if (dx * dx + dy * dy < suma * suma) {
             *pp = p->sig;
             free(p);
             l->n--;
@@ -54,11 +61,13 @@ int proy_colision_circulo(ListaProy *l, float cx, float cy, float radio)
     return golpes;
 }
 
-void proy_dibujar(const ListaProy *l)
+void proy_dibujar(const ListaProy *l, Color color)
 {
     for (const Proyectil *p = l->cabeza; p; p = p->sig) {
-        Vector3 fin = { p->pos.x, p->pos.y + PROY_LARGO, p->pos.z };
-        DrawCylinderEx(p->pos, fin, 0.06f, 0.06f, 8, SKYBLUE);
+        /* el rayo se dibuja a lo largo de la direccion en que viaja */
+        Vector3 dir = Vector3Normalize(p->vel);
+        Vector3 fin = Vector3Add(p->pos, Vector3Scale(dir, PROY_LARGO));
+        DrawCylinderEx(p->pos, fin, p->r, p->r, 8, color);
     }
 }
 

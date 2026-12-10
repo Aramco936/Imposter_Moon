@@ -1,124 +1,137 @@
+#include <stdbool.h>
 #include "raylib.h"
-#include "rlgl.h"
 #include "nave.h"
 #include "rostro.h"
 #include "iluminacion.h"
-#include "jugador.h"
-#include "proyectiles.h"
+#include "estados.h"
+#include "juego.h"
 
-/* El mundo: el suelo es el plano XY y la altura es Z.
-La nave avanza hacia +Y; la luna (villano) esta al fondo, en +Y, mirando hacia la nave. */
-#define LUNA_ESCALA   4.0f
-#define LUNA_Y       12.0f
-#define LUNA_Z        1.0f
-#define LUNA_RADIO    1.7f      //radio de colision
-#define VIDA_LUNA   100
-#define DANO_DISPARO  4
+#define N_OPCIONES 3
+
+static void texto_centrado(const char *t, int y, int tam, Color c)
+{
+    DrawText(t, (GetScreenWidth() - MeasureText(t, tam)) / 2, y, tam, c);
+}
+
+static void ir_al_menu(void)
+{
+    estado_vaciar();
+    estado_push(ST_MENU);
+}
 
 int main(void)
 {
     InitWindow(900, 900, "Imposter Moon");
     SetTargetFPS(60);
+    SetExitKey(KEY_NULL);                  /* ESC ya no cierra la ventana: la usamos en los menus */
 
     if (!nave_cargar("assets/vertices_nave.txt")) return 1;
     if (!rostro_cargar("assets/verticesz.txt", "assets/texturavillano.png")) return 1;
     if (!iluminacion_cargar()) return 1;
 
-    /* Camara de tercera persona: detras y arriba de la nave, mirando hacia la luna */
-    Camera3D cam = { 0 };
-    cam.position   = (Vector3){ 0.0f, -9.0f, 4.5f };
-    cam.target     = (Vector3){ 0.0f,  3.0f, 1.5f };
-    cam.up         = (Vector3){ 0.0f,  0.0f, 1.0f };   /* la altura es Z */
-    cam.fovy       = 45.0f;
-    cam.projection = CAMERA_PERSPECTIVE;
+    const char *opciones[N_OPCIONES] = { "Iniciar cinematica e historia", "Jugar partida directa", "Salir" };
+    int  opcion = 0;
+    float t_cine = 0.0f;
+    bool salir = false;
 
-    Jugador jugador;
-    jugador_iniciar(&jugador);
-    ListaProy disparos = { 0 };                        /* lista de proyectiles, vacia */
-    Vector3 luna_pos = { 0.0f, LUNA_Y, LUNA_Z };
-    Vector3 foco     = { -4.0f, 6.0f, 3.5f };          /* spotlight delante de la luna */
-    int vida_luna = VIDA_LUNA;
-    int categoria_prev = -1;                           /* para cambiar la expresion solo al cruzar un umbral */
+    juego_reiniciar();
+    estado_push(ST_MENU);
 
-    int malla = 0;
-
-    while (!WindowShouldClose())
+    while (!salir && !WindowShouldClose())
     {
         float dt = GetFrameTime();
-        if (IsKeyPressed(KEY_M))     malla = !malla;
-        if (IsKeyPressed(KEY_ONE))   rostro_set_expresion(EXP_NEUTRO);
-        if (IsKeyPressed(KEY_TWO))   rostro_set_expresion(EXP_FELIZ);
-        if (IsKeyPressed(KEY_THREE)) rostro_set_expresion(EXP_ENOJADO);
-        if (IsKeyPressed(KEY_FOUR))  rostro_set_expresion(EXP_TRISTE);
-        if (IsKeyPressed(KEY_R)) {                     /* reiniciar el combate */
-            vida_luna = VIDA_LUNA;
-            proy_vaciar(&disparos);
-            jugador_iniciar(&jugador);
-            categoria_prev = -1;
+        if (dt > 0.1f) dt = 0.1f;
+        Estado e = estado_tope();
+
+        if (IsKeyPressed(KEY_M)) juego_alternar_malla();
+
+        //entrada y logica segun el estado
+        switch (e) {
+        case ST_MENU:
+            if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) opcion = (opcion + 1) % N_OPCIONES;
+            if (IsKeyPressed(KEY_UP)   || IsKeyPressed(KEY_W)) opcion = (opcion + N_OPCIONES - 1) % N_OPCIONES;
+            if (IsKeyPressed(KEY_ENTER)) {
+                if (opcion == 0)      { t_cine = 0.0f; estado_push(ST_CINEMATICA); }
+                else if (opcion == 1) { juego_reiniciar(); estado_push(ST_JUEGO); }
+                else                  salir = true;
+            }
+            break;
+
+        case ST_CINEMATICA:                // por ahora un marcador: la cinematica real viene despues 
+            t_cine += dt;
+            if (t_cine > 3.0f || IsKeyPressed(KEY_ENTER)) {
+                estado_pop();              //sale de la cinematica
+                juego_reiniciar();
+                estado_push(ST_JUEGO);     //y entra al juego 
+            } else if (IsKeyPressed(KEY_ESCAPE)) ir_al_menu();
+            break;
+
+        case ST_JUEGO:
+            if (IsKeyPressed(KEY_P)) estado_push(ST_PAUSA);
+            else if (IsKeyPressed(KEY_ESCAPE)) ir_al_menu();
+            else {
+                juego_actualizar(dt);
+                int r = juego_resultado();
+                if (r == 1)  estado_push(ST_VICTORIA);
+                if (r == -1) estado_push(ST_DERROTA);
+            }
+            break;
+
+        case ST_PAUSA:
+            if (IsKeyPressed(KEY_P)) estado_pop();                        /* continuar */
+            else if (IsKeyPressed(KEY_R)) { estado_pop(); juego_reiniciar(); }
+            else if (IsKeyPressed(KEY_ESCAPE)) ir_al_menu();
+            break;
+
+        case ST_VICTORIA:
+        case ST_DERROTA:
+            if (IsKeyPressed(KEY_R)) { estado_pop(); juego_reiniciar(); }
+            else if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_ENTER)) ir_al_menu();
+            break;
         }
 
-        /* --- logica del juego --- */
-        jugador_actualizar(&jugador, dt);
-        if (vida_luna > 0) jugador_disparar(&jugador, &disparos, dt);
-        proy_actualizar(&disparos, dt);
+        if (e != ST_PAUSA) rostro_actualizar(dt);     /* la cara no se anima en pausa */
 
-        int golpes = proy_colision_circulo(&disparos, luna_pos.x, luna_pos.y, LUNA_RADIO);
-        vida_luna -= golpes * DANO_DISPARO;
-        if (vida_luna < 0) vida_luna = 0;
-
-        //La expresion de la luna depende de su vida: neutra, enojada y triste
-        int pct = vida_luna * 100 / VIDA_LUNA;
-        int categoria = (pct > 60) ? EXP_NEUTRO : (pct > 25) ? EXP_ENOJADO : EXP_TRISTE;
-        if (categoria != categoria_prev) { rostro_set_expresion(categoria); categoria_prev = categoria; }
-        rostro_actualizar(dt);
-
-        iluminacion_camara(cam.position);
-        iluminacion_spot(foco, luna_pos);              // el foco apunta al centro de la luna 
+        //dibujo 
+        e = estado_tope();                             /* pudo cambiar arriba */
+        Estado base = (e == ST_PAUSA || e == ST_VICTORIA || e == ST_DERROTA) ? estado_bajo_tope() : e;
 
         BeginDrawing();
             ClearBackground((Color){ 5, 5, 15, 255 });
-            BeginMode3D(cam);
-                iluminacion_empezar();                 // a partir de aqui se usa el shader
 
-                jugador_dibujar(&jugador, malla);      //la nave
+            if (base == ST_JUEGO) juego_dibujar(true);
+            else                  juego_dibujar(false);   /* menu y cinematica usan el mundo de fondo */
 
-                rlPushMatrix();                        //la luna impostora
-                    rlTranslatef(luna_pos.x, luna_pos.y, luna_pos.z);
-                    rlRotatef(90.0f, 1, 0, 0);         // su cara pasa de mirar +Z a mirar -Y 
-                    rlScalef(LUNA_ESCALA, LUNA_ESCALA, LUNA_ESCALA);
-                    rostro_dibujar(malla);
-                rlPopMatrix();
-
-                iluminacion_terminar();                // aqui se deja de usar el shader 
-
-                proy_dibujar(&disparos);               // disparos (sin shader: color plano)
-
-                // Referencias visuales
-                rlPushMatrix();
-                    rlTranslatef(0.0f, 0.0f, -0.5f);
-                    rlRotatef(90.0f, 1, 0, 0);         // DrawGrid
-                    DrawGrid(30, 1.0f);
-                rlPopMatrix();
-                DrawSphere(foco, 0.2f, YELLOW);
-
-                Vector3 a = { -LIMITE_X, LIMITE_Y_MIN, -0.5f }, b = {  LIMITE_X, LIMITE_Y_MIN, -0.5f };
-                Vector3 c = {  LIMITE_X, LIMITE_Y_MAX, -0.5f }, d = { -LIMITE_X, LIMITE_Y_MAX, -0.5f };
-                DrawLine3D(a, b, GREEN);  DrawLine3D(b, c, GREEN);
-                DrawLine3D(c, d, GREEN);  DrawLine3D(d, a, GREEN);
-            EndMode3D();
-
-            /* HUD */
-            DrawText("Luna impostora", 300, 12, 20, RAYWHITE);
-            DrawRectangle(300, 40, 300, 18, (Color){ 70, 0, 0, 255 });
-            DrawRectangle(300, 40, 300 * vida_luna / VIDA_LUNA, 18, RED);
-            DrawRectangleLines(300, 40, 300, 18, RAYWHITE);
-            if (vida_luna == 0) DrawText("LA LUNA CAYO!  (R: reiniciar)", 270, 70, 24, YELLOW);
-
-            DrawText("WASD/flechas: mover | ESPACIO: disparar | 1-4: expresion | M: malla | R: reiniciar",
-                     10, 870, 18, RAYWHITE);
+            int w = GetScreenWidth(), h = GetScreenHeight();
+            if (e == ST_MENU) {
+                DrawRectangle(0, 0, w, h, Fade(BLACK, 0.55f));
+                texto_centrado("IMPOSTER MOON", 150, 60, RAYWHITE);
+                for (int i = 0; i < N_OPCIONES; i++) {
+                    Color c = (i == opcion) ? YELLOW : RAYWHITE;
+                    const char *t = TextFormat(i == opcion ? "> %s <" : "%s", opciones[i]);
+                    texto_centrado(t, 400 + i * 50, 30, c);
+                }
+                texto_centrado("W/S o flechas: elegir | ENTER: aceptar", 800, 20, GRAY);
+            } else if (e == ST_CINEMATICA) {
+                DrawRectangle(0, 0, w, h, Fade(BLACK, 0.7f));
+                texto_centrado("CINEMATICA (pendiente)", 400, 40, RAYWHITE);
+                texto_centrado("ENTER: saltar | ESC: menu", 460, 22, GRAY);
+            } else if (e == ST_PAUSA) {
+                DrawRectangle(0, 0, w, h, Fade(BLACK, 0.55f));
+                texto_centrado("PAUSA", 380, 60, RAYWHITE);
+                texto_centrado("P: continuar | R: reiniciar | ESC: menu", 460, 24, GRAY);
+            } else if (e == ST_VICTORIA) {
+                DrawRectangle(0, 0, w, h, Fade(BLACK, 0.55f));
+                texto_centrado("VICTORIA", 380, 60, YELLOW);
+                texto_centrado("La luna impostora cayo", 450, 28, RAYWHITE);
+                texto_centrado("R: jugar de nuevo | ESC: menu", 500, 24, GRAY);
+            } else if (e == ST_DERROTA) {
+                DrawRectangle(0, 0, w, h, Fade(BLACK, 0.55f));
+                texto_centrado("DERROTA", 380, 60, RED);
+                texto_centrado("R: reintentar | ESC: menu", 460, 24, GRAY);
+            }
         EndDrawing();
     }
-    proy_vaciar(&disparos);
     iluminacion_liberar();
     CloseWindow();
     return 0;
