@@ -7,6 +7,7 @@
 #include "estados.h"
 #include "juego.h"
 #include "cinematica.h"
+#include "audio.h"
 
 #define N_OPCIONES 3
 
@@ -27,6 +28,7 @@ int main(void)
     InitWindow(900, 900, "Imposter Moon");
     SetTargetFPS(60);
     SetExitKey(KEY_NULL);                  /* ESC ya no cierra la ventana: la usamos en los menus */
+    audio_iniciar();
 
     if (!nave_cargar("assets/vertices_nave.txt")) return 1;
     if (!rostro_cargar("assets/verticesz.txt", "assets/texturavillano.png")) return 1;
@@ -153,6 +155,7 @@ int main(void)
     cinematica_liberar();
     heroe_liberar();
     iluminacion_liberar();
+    audio_liberar();
     CloseWindow();
     return 0;
 }

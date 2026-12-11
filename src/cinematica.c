@@ -15,7 +15,7 @@
 /* Datos de una toma dentro de la cola de escenas */
 typedef struct {
     float duracion;
-    int   escenario;          /* ESC_ESPACIO o ESC_HANGAR */
+    int   escenario;        
 
     /* Interpolacion de camara (inicio -> fin de la toma) */
     Vector3 cam_ini_pos;
@@ -294,7 +294,7 @@ void cinematica_iniciar(void)
             .nave_rot_z = 180.0f, .nave_roll = -14.0f,
             .nave_escala_ini = 0.05f, .nave_escala_fin = 1.05f, .nave_flyby = 1,
             .hablante = "NARRADOR",
-            .linea1   = "Un destello parte desde la orbita del planeta azul hacia el cosmos.",
+            .linea1   = "Un destello parte desde la orbita del planeta Sandwhite C-67 hacia el cosmos.",
             .linea2   = "Mike Montes acelera a maxima potencia para enfrentar a la Luna Impostora.",
             .color_hablante = SKYBLUE
         }
