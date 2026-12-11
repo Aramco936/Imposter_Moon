@@ -28,6 +28,12 @@ int main(void)
     InitWindow(900, 900, "Imposter Moon");
     SetTargetFPS(60);
     SetExitKey(KEY_NULL);                  /* ESC ya no cierra la ventana: la usamos en los menus */
+
+    BeginDrawing();
+        ClearBackground(BLACK);
+        DrawText("Cargando...", 20, 20, 20, RAYWHITE);
+    EndDrawing();
+    
     audio_iniciar();
 
     if (!nave_cargar("assets/vertices_nave.txt")) return 1;
